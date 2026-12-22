@@ -1,0 +1,45 @@
+a2.sh
+#!/bin/bash
+# Assignment 2 : Shell scripting and system automation
+LOG=activity.log
+
+is_prime() {                         # function + loop + decision
+  local n=$1
+  [ "$n" -lt 2 ] && return 1
+  for ((i=2; i*i<=n; i++)); do
+    [ $((n % i)) -eq 0 ] && return 1
+  done
+  return 0
+}
+file_report() {                      # decision making on file type
+  for f in "$@"; do
+    if   [ -d "$f" ]; then echo "$f : directory"
+    elif [ -f "$f" ]; then echo "$f : file, $(wc -l < "$f") lines, $(stat -c %s "$f") bytes"
+    else echo "$f : not found"; fi
+  done
+}
+backup_txt() {                       # file handling + logging
+  mkdir -p backup
+  for f in *.txt; do
+    cp "$f" "backup/$f.bak" && echo "$(date +%T) backed up $f" >> "$LOG"
+  done
+  echo "Backup done. Log entries: $(wc -l < $LOG)"
+}
+disk_alert() {                       # automation with threshold
+  use=$(df / | awk 'NR==2 {gsub("%","",$5); print $5}')
+  if [ "$use" -gt "$1" ]; then echo "ALERT: disk usage ${use}% > $1%"
+  else echo "Disk OK: ${use}% used (limit $1%)"; fi
+}
+while true; do
+  echo -e "\n1.Primes  2.File report  3.Backup .txt  4.Disk check  5.Exit"
+  read -p "Choice: " ch
+  case $ch in
+    1) read -p "Upto N: " N
+       for ((k=2; k<=N; k++)); do is_prime $k && printf "%d " $k; done; echo ;;
+    2) read -p "Names: " -a names; file_report "${names[@]}" ;;
+    3) backup_txt ;;
+    4) disk_alert 80 ;;
+    5) echo "Bye"; exit 0 ;;
+    *) echo "Invalid choice" ;;
+  esac
+done
