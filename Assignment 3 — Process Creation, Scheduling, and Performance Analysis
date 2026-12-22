@@ -1,0 +1,71 @@
+proc.c  (process creation)
+// headers: stdio.h, stdlib.h, unistd.h, sys/wait.h
+
+int main(void) {
+    printf("Parent PID = %d\n", getpid()); fflush(stdout);
+    pid_t pid = fork();                       /* create child */
+    if (pid < 0) { perror("fork"); exit(1); }
+    if (pid == 0) {                           /* child */
+        printf("Child  PID = %d, PPID = %d\n", getpid(), getppid()); fflush(stdout);
+        execlp("date", "date", NULL);         /* replace image */
+        perror("exec"); exit(1);
+    }
+    int status;
+    waitpid(pid, &status, 0);                 /* parent waits */
+    printf("Child %d finished, exit status = %d\n", pid, WEXITSTATUS(status));
+    return 0;
+}
+
+sched.c  (FCFS, SJF, Round Robin)
+// headers: stdio.h, sys/resource.h
+#define N 4
+int at[N] = {0,1,2,3}, bt[N] = {5,3,8,6};
+int ct[N], done[N];
+
+void report(const char *name) {
+    float twt = 0, ttat = 0; int last = 0, busy = 0;
+    printf("\n%s\nPID  AT  BT  CT  TAT  WT\n", name);
+    for (int i = 0; i < N; i++) {
+        int tat = ct[i] - at[i], wt = tat - bt[i];
+        printf("P%d  %3d %3d %3d %4d %3d\n", i+1, at[i], bt[i], ct[i], tat, wt);
+        twt += wt; ttat += tat; busy += bt[i]; if (ct[i] > last) last = ct[i];
+    }
+    printf("Avg TAT=%.2f  Avg WT=%.2f  CPU util=%.1f%%  Throughput=%.3f proc/unit\n",
+           ttat/N, twt/N, 100.0*busy/last, (float)N/last);
+}
+void fcfs() {                               /* serve in arrival order */
+    int t = 0;
+    for (int i = 0; i < N; i++) { if (t < at[i]) t = at[i]; t += bt[i]; ct[i] = t; }
+    report("FCFS");
+}
+void sjf() {                                /* non-preemptive shortest job */
+    int t = 0, c = 0; for (int i = 0; i < N; i++) done[i] = 0;
+    while (c < N) {
+        int s = -1;
+        for (int i = 0; i < N; i++)
+            if (!done[i] && at[i] <= t && (s < 0 || bt[i] < bt[s])) s = i;
+        if (s < 0) { t++; continue; }
+        t += bt[s]; ct[s] = t; done[s] = 1; c++;
+    }
+    report("SJF (non-preemptive)");
+}
+void rr(int q) {                            /* round robin, quantum q */
+    int rem[N], in[N] = {0}, que[200], h = 0, tl = 0, t = 0, c = 0;
+    for (int i = 0; i < N; i++) rem[i] = bt[i];
+    for (int i = 0; i < N; i++) if (at[i] <= 0) { que[tl++] = i; in[i] = 1; }
+    while (c < N) {
+        if (h == tl) { t++; for (int j = 0; j < N; j++) if (!in[j] && at[j] <= t) { que[tl++] = j;
+            in[j] = 1; } continue; }
+        int i = que[h++], run = rem[i] < q ? rem[i] : q;
+        t += run; rem[i] -= run;
+        for (int j = 0; j < N; j++) if (!in[j] && at[j] <= t) { que[tl++] = j; in[j] = 1; }
+        if (rem[i] > 0) que[tl++] = i; else { ct[i] = t; c++; }
+    }
+    char nm[40]; sprintf(nm, "Round Robin (quantum = %d)", q); report(nm);
+}
+int main(void) {
+    fcfs(); sjf(); rr(2);
+    struct rusage u; getrusage(RUSAGE_SELF, &u);
+    printf("\nPeak memory used by scheduler program = %ld KB\n", u.ru_maxrss);
+    return 0;
+}
