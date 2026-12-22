@@ -1,0 +1,71 @@
+$ mkdir -p oslab/docs oslab/src && cd oslab && pwd
+/tmp/oslab
+
+$ echo 'Hello Linux' > docs/notes.txt && cp docs/notes.txt src/copy.txt && mv src/copy.txt
+    src/moved.txt
+
+$ ls -lR
+.:
+total 8
+drwxr-xr-x 2 root root 4096 Oct  4 17:43 docs
+drwxr-xr-x 2 root root 4096 Oct  4 17:43 src
+
+./docs:
+total 4
+-rw-r--r-- 1 root root 12 Oct  4 17:43 notes.txt
+
+./src:
+total 4
+-rw-r--r-- 1 root root 12 Oct  4 17:43 moved.txt
+
+$ cat docs/notes.txt; wc docs/notes.txt
+Hello Linux
+ 1  2 12 docs/notes.txt
+
+$ ls -l docs/notes.txt && chmod 640 docs/notes.txt && ls -l docs/notes.txt
+-rw-r--r-- 1 root root 12 Oct  4 17:43 docs/notes.txt
+-rw-r----- 1 root root 12 Oct  4 17:43 docs/notes.txt
+
+$ chmod u+x docs/notes.txt && stat -c '%A  %U:%G  %n' docs/notes.txt
+-rwxr-----  root:root  docs/notes.txt
+
+$ chown $(id -un):$(id -gn) docs/notes.txt && ls -l docs/notes.txt
+-rwxr----- 1 root root 12 Oct  4 17:43 docs/notes.txt
+
+$ grep -rn 'Linux' . ; find . -name '*.txt'
+./src/moved.txt:1:Hello Linux
+./docs/notes.txt:1:Hello Linux
+./src/moved.txt
+./docs/notes.txt
+
+$ rm src/moved.txt && rmdir src && ls
+docs
+
+$ sleep 60 &
+
+$ ps -eo pid,ppid,stat,cmd | grep -E 'sleep|PID' | grep -v grep
+  PID  PPID STAT CMD
+  138   116 S    sleep 60
+
+$ kill $(pgrep -n sleep) ; sleep 0.2; pgrep sleep || echo 'sleep process terminated'
+sleep process terminated
+
+$ top -b -n1 | head -n 5
+top - 17:43:58 up 1 min,  0 user,  load average: 0.00, 0.00, 0.00
+Tasks:  52 total,   1 running,  51 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem :   3999.3 total,   3716.1 free,    266.9 used,    231.8 buff/cache
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   3732.5 avail Mem
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           3.9Gi       266Mi       3.6Gi        13Mi       232Mi       3.6Gi
+Swap:             0B          0B          0B
+
+$ df -h / | tail -n 2
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        252G  8.6G   10G  47% /
+
+$ uname -sr; uptime
+Linux 6.18.44-fc-v64
+ 17:43:58 up 1 min,  0 user,  load average: 0.00, 0.00, 0.00
